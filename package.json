@@ -1,0 +1,30 @@
+{
+  "name": "feedbackschool-incognito",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Replaces people in documents with invented ones, entirely on your own computer.",
+  "license": "AGPL-3.0-or-later",
+  "repository": "github:softwarea/FeedbackSchool.Incognito",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:cli": "node scripts/build-cli.mjs",
+    "cli": "node dist/incognito-cli.mjs",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tesseract.js-data/deu": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "fflate": "^0.8.4",
+    "mupdf": "^1.28.6",
+    "tesseract.js": "^7.0.0",
+    "tesseract.js-core": "^7.0.0"
+  },
+  "devDependencies": {
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
+    "@material-symbols/svg-400": "^0.50.0",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}
