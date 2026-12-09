@@ -5,8 +5,8 @@ import "./boot";
 import { zipSync } from "fflate";
 import icons from "virtual:icons";
 import { type Entry, Incognito, SUPPORTED } from "../core/engine";
-import type { Hit, Person, Term } from "../core/registry";
-import { setRoleLabels } from "../core/registry";
+import type { Category, Hit, Person, Preset, Settings, Term } from "../core/registry";
+import { CATEGORIES, defaultSettings, PRESETS, presetOf, setRoleLabels } from "../core/registry";
 import { lang, languages, setLang, t, type Lang } from "./i18n";
 import { webOcr } from "./ocr-web";
 
@@ -26,6 +26,11 @@ const state = {
   adding: false,
   online: navigator.onLine,
   urls: [] as string[],
+  /** What to replace, chosen before the first file and kept for the whole run. */
+  settings: defaultSettings() as Settings,
+  /** The large side-by-side view: zoom in percent of the pane width, or null when closed. */
+  zoom: null as number | null,
+  sync: true,
 };
 
 const ocr = await webOcr();
@@ -76,7 +81,7 @@ async function addFiles(files: File[]) {
   // reaches the old ones too. Changes made so far are kept where the person is still there.
   const previous = state.inc;
   const inc = new Incognito(ocr);
-  inc.registry.settings = previous?.registry.settings ?? inc.registry.settings;
+  inc.registry.settings = state.settings;
   for (const e of previous?.entries ?? []) inc.add(e.file);
   for (const f of usable) inc.add({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
   state.inc = inc;
@@ -132,6 +137,8 @@ function draw() {
   document.documentElement.lang = lang();
   document.title = t("title");
   root.innerHTML = `${header()}${state.phase === "start" ? startView() : state.phase === "reading" ? readingView() : resultView()}${footer()}`;
+  document.body.classList.toggle("no-scroll", state.zoom !== null && state.phase === "result");
+  linkZoomPanes();
 }
 
 function drawProgress() {
@@ -147,7 +154,7 @@ function header() {
     ? `<span class="badge-net online" title="${esc(t("testText"))}">${icon("wifi")}${esc(t("online"))}</span>`
     : `<span class="badge-net offline">${icon("wifi_off")}${esc(t("offline"))}</span>`;
   return `<header class="topbar">
-    <div class="brand"><span class="logo"></span><span>FeedbackSchool <span class="brand-sub">Incognito</span></span></div>
+    <div class="brand"><span class="logo" aria-hidden="true">${icons.__logo}</span><span>FeedbackSchool <span class="brand-sub">Incognito</span></span></div>
     <div class="spacer"></div>
     ${badge}
     <div class="langs">${languages.map(l => `<button type="button" class="lang ${l === lang() ? "on" : ""}" data-lang="${l}">${l.toUpperCase()}</button>`).join("")}</div>
@@ -192,8 +199,31 @@ function startView() {
         <div class="muted small">${esc(t("outEmptyText"))}</div>
       </div>
     </div>
+    ${choiceBox(false)}
     ${promises()}
   </main>`;
+}
+
+function choiceBox(compact: boolean) {
+  const on = state.settings.categories;
+  const preset = presetOf(on);
+  const seg = (["all", "feedbackschool"] as Preset[]).map(p =>
+    `<button type="button" class="${preset === p ? "on" : ""}" data-act="preset" data-preset="${p}">${esc(t(`preset_${p}` as any))}</button>`).join("");
+  const switches = CATEGORIES.map(c => `<label class="sw"><input type="checkbox" data-act="cat" data-cat="${c}" ${on[c] ? "checked" : ""} /><span>${esc(t(`sw_${c}` as any))}</span></label>`).join("");
+  const body = `<div class="seg wrap-seg">${seg}</div>
+    <div class="muted small">${esc(t(`presetHint_${preset ?? "own"}` as any))}</div>
+    <div class="switches">${switches}</div>`;
+  if (compact) {
+    return `<details class="card choice compact"><summary>${icon("tune", "green")}<span><strong>${esc(t("whatTitle"))}</strong><br /><span class="muted small">${esc(t(`preset_${preset ?? "own"}` as any))}</span></span></summary>${body}</details>`;
+  }
+  return `<div class="card choice"><div class="choice-title">${icon("tune", "green")}<strong>${esc(t("whatTitle"))}</strong></div>${body}</div>`;
+}
+
+function revealBox() {
+  const list = state.inc!.registry.revealingEmails();
+  if (list.length === 0) return "";
+  return `<div class="alert warn">${icon("warning")}<div><strong>${esc(t("revealTitle"))}</strong> ${esc(t("revealText"))}
+    <div class="small reveal-list">${list.map(esc).join(" · ")}</div></div></div>`;
 }
 
 function promises() {
@@ -225,6 +255,7 @@ function resultView() {
     </div></nav>
     <main class="wrap wide">
       ${doubtsBox()}
+      ${revealBox()}
       <div class="compare">
         ${entry ? panes(entry) : ""}
         ${sidebar(entry)}
@@ -236,7 +267,7 @@ function resultView() {
       </div>
       <p class="limits muted small">${icon("info", "gray")} ${esc(t("limits"))}</p>
       <div class="again"><button type="button" class="btn ghost small" data-act="restart">${icon("restart_alt")}${esc(t("startOver"))}</button></div>
-    </main>`;
+    </main>${state.zoom !== null && entry?.result ? zoomView(entry) : ""}`;
 }
 
 function tab(e: Entry, i: number) {
@@ -264,8 +295,9 @@ function panes(e: Entry) {
   } else {
     left = right = `<div class="muted">${esc(t("noPreview"))}</div>`;
   }
+  const big = r.preview.kind === "none" ? "" : `<button type="button" class="btn ghost small zoom-open" data-act="zoom-open">${icon("zoom_in")}${esc(t("zoom"))}</button>`;
   return `<div class="pane">
-      <div class="pane-label">${esc(t("original"))}</div>
+      <div class="pane-label">${esc(t("original"))}${big}</div>
       <div class="card doc">${left}</div>
     </div>
     <div class="pane-arrow"><span class="circle">${icon("arrow_forward")}</span></div>
@@ -274,6 +306,53 @@ function panes(e: Entry) {
       ${warn}
       <div class="card doc copy">${right}</div>
     </div>`;
+}
+
+/** Original and copy side by side over the whole window, scrolled together, zoomable. */
+function zoomView(e: Entry) {
+  const r = e.result!;
+  const z = state.zoom!;
+  let left = "", right = "";
+  if (r.preview.kind === "text") {
+    left = `<div class="doc-text" style="font-size:${z / 100}rem">${markOriginal(r.preview.original, r.preview.originalHits)}</div>`;
+    right = `<div class="doc-text" style="font-size:${z / 100}rem">${markCopy(r.preview.copy, r.hits)}</div>`;
+  } else if (r.preview.kind === "pages") {
+    left = r.preview.pages.map(p => `<img class="page" alt="" style="width:${z}%" src="${pngUrl(p.original)}" />`).join("");
+    right = r.preview.pages.map(p => `<img class="page" alt="" style="width:${z}%" src="${pngUrl(p.copy)}" />`).join("");
+  }
+  return `<div class="zoom" role="dialog" aria-modal="true" aria-label="${esc(t("zoom"))}">
+    <div class="zoom-bar">
+      <strong class="zoom-name">${esc(e.file.name)}</strong>
+      <span class="spacer"></span>
+      <label class="sw"><input type="checkbox" data-act="zoom-sync" ${state.sync ? "checked" : ""} /><span>${esc(t("zoomSync"))}</span></label>
+      <button type="button" class="icon-btn" title="${esc(t("zoomOut"))}" aria-label="${esc(t("zoomOut"))}" data-act="zoom" data-step="-25">${icon("zoom_out")}</button>
+      <span class="zoom-level">${z} %</span>
+      <button type="button" class="icon-btn" title="${esc(t("zoomIn"))}" aria-label="${esc(t("zoomIn"))}" data-act="zoom" data-step="25">${icon("zoom_in")}</button>
+      <button type="button" class="btn ghost small" data-act="zoom" data-step="0">${esc(t("zoomFit"))}</button>
+      <button type="button" class="btn small" data-act="zoom-close">${icon("close")}${esc(t("close"))}</button>
+    </div>
+    <div class="zoom-panes">
+      <div class="zoom-col"><div class="pane-label">${esc(t("original"))}</div><div class="zoom-scroll" id="zoom-left">${left}</div></div>
+      <div class="zoom-col"><div class="pane-label green">${esc(t("copy"))} · ${esc(r.outputName)}</div><div class="zoom-scroll copy" id="zoom-right">${right}</div></div>
+    </div>
+  </div>`;
+}
+
+/** Keeps both panes of the large view at the same spot. */
+function linkZoomPanes() {
+  const a = document.getElementById("zoom-left"), b = document.getElementById("zoom-right");
+  if (!a || !b) return;
+  let leader: HTMLElement | null = null;
+  const follow = (from: HTMLElement, to: HTMLElement) => () => {
+    if (!state.sync || (leader && leader !== from)) return;
+    leader = from;
+    const fy = from.scrollHeight - from.clientHeight, fx = from.scrollWidth - from.clientWidth;
+    to.scrollTop = fy > 0 ? (from.scrollTop / fy) * (to.scrollHeight - to.clientHeight) : 0;
+    to.scrollLeft = fx > 0 ? (from.scrollLeft / fx) * (to.scrollWidth - to.clientWidth) : 0;
+    requestAnimationFrame(() => { leader = null; });
+  };
+  a.addEventListener("scroll", follow(a, b));
+  b.addEventListener("scroll", follow(b, a));
 }
 
 function markOriginal(text: string, hits: Hit[]) {
@@ -300,7 +379,8 @@ function markCopy(text: string, hits: Hit[]) {
 
 function doubtsBox() {
   const reg = state.inc!.registry;
-  const doubts = [...reg.doubts.values()];
+  // With initials kept, a doubt whether a word is an initial does not matter.
+  const doubts = [...reg.doubts.values()].filter(d => state.settings.categories.keys || !/^\p{Lu}{2,4}$/u.test(d.word));
   if (doubts.length === 0) return "";
   return `<div class="doubts card">
     <div class="doubts-title">${icon("help", "amber")}${esc(t("doubtsTitle"))}</div>
@@ -321,6 +401,7 @@ function sidebar(entry: Entry | undefined) {
   const terms = [...reg.terms.values()].filter(x => all || refs.has(x.id) || x.category === "custom");
   const mode = reg.settings.mode;
   return `<aside class="side">
+    ${choiceBox(true)}
     <div class="pane-label">${esc(t("replaced"))}</div>
     <div class="seg">
       <button type="button" class="${mode === "invented" ? "on" : ""}" data-act="mode" data-mode="invented">${esc(t("modeInvented"))}</button>
@@ -347,10 +428,15 @@ function personOld(p: Person) {
   return [names, [...p.keys].join(", "), names ? "" : [...p.emails][0] ?? ""].filter(Boolean).join(" · ");
 }
 
+/** What the person becomes; a part that stays (initials or address switched off) shows as it is. */
 function personNew(p: Person) {
   const r = state.inc!.registry.replacementFor(p);
+  const on = state.settings.categories;
   const hasName = p.firsts.size > 0 || p.lasts.size > 0;
-  return [hasName ? (p.firsts.size ? r.full : r.last) : "", p.keys.size ? r.key : "", !hasName && p.emails.size ? r.email : ""].filter(Boolean).join(" · ");
+  const name = hasName ? (on.names ? (p.firsts.size ? r.full : r.last) : personOld(p).split(" · ")[0]) : "";
+  const key = p.keys.size ? (on.keys ? r.key : [...p.keys].join(", ")) : "";
+  const email = !hasName && p.emails.size ? (on.emails ? r.email : [...p.emails][0]) : "";
+  return [name, key, email].filter(Boolean).join(" · ");
 }
 
 function personRow(p: Person) {
@@ -415,7 +501,18 @@ async function act(name: string, el: HTMLElement) {
       return;
     }
     case "restart":
-      state.inc = null; state.phase = "start"; state.active = 0; draw(); return;
+      state.inc = null; state.phase = "start"; state.active = 0; state.zoom = null; draw(); return;
+    case "preset":
+      await setCategories({ ...PRESETS[el.dataset.preset as Preset] }); return;
+    case "zoom-open":
+      state.zoom = 100; draw(); return;
+    case "zoom-close":
+      state.zoom = null; draw(); return;
+    case "zoom": {
+      const step = Number(el.dataset.step);
+      state.zoom = step === 0 ? 100 : Math.min(400, Math.max(50, (state.zoom ?? 100) + step));
+      keepScroll(draw); return;
+    }
     case "mode":
       await change(() => { reg!.settings.mode = el.dataset.mode as any; }); return;
     case "edit":
@@ -450,6 +547,27 @@ async function act(name: string, el: HTMLElement) {
     case "doubt-keep":
       reg!.doubts.delete(el.dataset.word!); draw(); return;
   }
+}
+
+async function setCategories(categories: Record<Category, boolean>) {
+  state.settings.categories = categories;
+  if (state.inc) await change(() => { state.inc!.registry.settings = state.settings; });
+  else draw();
+}
+
+/** Redraws the large view and brings both panes back to the same share of their height. */
+function keepScroll(redraw: () => void) {
+  const a = document.getElementById("zoom-left");
+  const share = a && a.scrollHeight > a.clientHeight ? a.scrollTop / (a.scrollHeight - a.clientHeight) : 0;
+  const shareX = a && a.scrollWidth > a.clientWidth ? a.scrollLeft / (a.scrollWidth - a.clientWidth) : 0;
+  redraw();
+  requestAnimationFrame(() => {
+    const n = document.getElementById("zoom-left");
+    if (!n) return;
+    n.scrollTop = share * (n.scrollHeight - n.clientHeight);
+    n.scrollLeft = shareX * (n.scrollWidth - n.clientWidth);
+    n.dispatchEvent(new Event("scroll"));
+  });
 }
 
 /** A word the user wants gone: a key or a name becomes a person, anything else an own word. */
@@ -488,6 +606,8 @@ root.addEventListener("change", e => {
   const el = e.target as HTMLInputElement;
   if (el.type === "file" && el.files?.length) void addFiles([...el.files]);
   if (el.dataset.act === "scope") { state.scope = el.checked ? "all" : "doc"; draw(); }
+  if (el.dataset.act === "cat" && !state.busy) void setCategories({ ...state.settings.categories, [el.dataset.cat!]: el.checked });
+  if (el.dataset.act === "zoom-sync") state.sync = el.checked;
 });
 
 root.addEventListener("keydown", e => {
@@ -496,6 +616,9 @@ root.addEventListener("keydown", e => {
   if (e.key === "Enter" && el.id === "add-input") void act("add-save", el);
   if (e.key === "Escape" && (el.id === "edit-input" || el.id === "add-input")) { state.editing = null; state.adding = false; draw(); }
 });
+
+// The large view closes with Escape wherever the focus is.
+window.addEventListener("keydown", e => { if (e.key === "Escape" && state.zoom !== null) { state.zoom = null; draw(); } });
 
 // The whole window accepts dropped files, so a near miss of the drop area does not open the file.
 window.addEventListener("dragover", e => { e.preventDefault(); document.getElementById("drop")?.classList.add("over"); });

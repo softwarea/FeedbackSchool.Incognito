@@ -28,6 +28,9 @@ for (const name of iconNames) {
   icons[name] = svg.replace(/<svg[^>]*viewBox="([^"]+)"[^>]*>/, '<svg viewBox="$1">');
 }
 
+// The FeedbackSchool figure with a mask: the mark of Incognito. A trademark of softwarea GmbH.
+icons.__logo = readFileSync("src/web/logo.svg", "utf8").replace(/\s*\n\s*/g, "");
+
 const iconsPlugin = {
   name: "icons",
   setup(b) {
@@ -115,6 +118,7 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>FeedbackSchool Incognito</title>
+<link rel="icon" href="data:image/svg+xml;base64,${Buffer.from(icons.__logo.replace('fill="currentColor"', 'fill="#2a7d4f"')).toString("base64")}">
 <!--
   FeedbackSchool Incognito ${pkg.version}
   Copyright (C) softwarea GmbH. Licensed under the GNU Affero General Public License v3.0 or later.

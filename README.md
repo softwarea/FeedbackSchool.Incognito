@@ -14,7 +14,12 @@ the copy, and uploads only what it is happy with.
 - **Same format out as in.** Word, Excel, PowerPoint, OpenDocument, PDF, CSV, text, HTML, scans and
   photos. Classes, subjects, rooms and times stay as they are.
 - **You decide.** Original and copy side by side, every replacement listed, each one can be changed
-  or left as it is. Invented names or neutral labels ("Lehrkraft 3").
+  or left as it is. Invented names or neutral labels ("Lehrkraft 3"). A large view shows both side
+  by side over the whole window, zoomable and scrolled together.
+- **You choose what goes.** A switch for each kind (names, initials, e-mail addresses, …) and the
+  preset "For setting up FeedbackSchool": names and private details go, the initials and e-mail
+  addresses of the staff stay, so FeedbackSchool can still link teachers to classes and prepare
+  accounts. Kept addresses that give a name away ("anna.mueller@…") are pointed out.
 
 Incognito pseudonymises; it does not guarantee complete anonymity. What only follows from the
 meaning of a sentence it cannot see. Look at the copy before you pass it on.
@@ -26,6 +31,7 @@ npm install
 npm run build        # dist/FeedbackSchool-Incognito.html, the file people download
 node scripts/build-cli.mjs
 node dist/incognito-cli.mjs -o out/ <files or folders>   # the same core on the command line
+node dist/incognito-cli.mjs --preset feedbackschool --generic -o out/ <files>
 ```
 
 `INCOGNITO_LANGS=deu,eng,tur npm run build` packs further OCR languages (any
@@ -50,5 +56,5 @@ GNU Affero General Public License v3.0 or later, see [LICENSE](LICENSE). Incogni
 MuPDF (AGPL-3.0, Artifex Software), Tesseract and tesseract.js (Apache-2.0), fflate (MIT),
 Plus Jakarta Sans (SIL Open Font License 1.1) and Material Symbols (Apache-2.0).
 
-"FeedbackSchool" and the FeedbackSchool logo are trademarks of softwarea GmbH. The licence covers
+"FeedbackSchool" and the FeedbackSchool logo (also in its masked form, `src/web/logo.svg`) are trademarks of softwarea GmbH. The licence covers
 the code, not the use of the name or the logo for other products.

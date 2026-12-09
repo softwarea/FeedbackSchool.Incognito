@@ -16,7 +16,7 @@ interface Line { chars: Char[]; text: string; rect: Rect; /** Text without the w
 interface PageModel { lines: Line[]; more?: Line[][]; scanned: boolean; width: number; height: number; background?: Uint8ClampedArray; bgScale: number; bgWidth: number; bgHeight: number; bgComponents: number }
 
 const OCR_SCALE = 2.5;
-const PREVIEW_WIDTH = 900;
+const PREVIEW_WIDTH = 1600;
 
 export class PdfDocument implements DocHandler {
   private pages: PageModel[] = [];
@@ -383,7 +383,7 @@ function pixel(model: PageModel, x: number, y: number): number[] {
 }
 
 function renderPage(page: mupdf.Page, width: number): Uint8Array {
-  const scale = Math.min(2, PREVIEW_WIDTH / Math.max(1, width));
+  const scale = Math.min(3, PREVIEW_WIDTH / Math.max(1, width));
   return page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, false, false).asPNG().slice();
 }
 

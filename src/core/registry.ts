@@ -53,6 +53,22 @@ export interface Settings {
   placeName: string;
 }
 
+/**
+ * Ready-made choices of what to replace. "feedbackschool" is for setting up a school in
+ * FeedbackSchool: names and private details go, the initials and e-mail addresses of the staff stay,
+ * so the timetable still links teachers to classes and accounts can be prepared.
+ */
+export type Preset = "all" | "feedbackschool";
+export const PRESETS: Record<Preset, Record<Category, boolean>> = {
+  all: { names: true, keys: true, emails: true, phones: true, iban: true, addresses: true, birthdates: true, school: true, custom: true },
+  feedbackschool: { names: true, keys: false, emails: false, phones: true, iban: true, addresses: true, birthdates: true, school: false, custom: true },
+};
+
+/** The preset the categories match, or null for an own choice. */
+export function presetOf(categories: Record<Category, boolean>): Preset | null {
+  return (Object.keys(PRESETS) as Preset[]).find(p => CATEGORIES.every(c => PRESETS[p][c] === categories[c])) ?? null;
+}
+
 export const defaultSettings = (): Settings => ({
   mode: "invented",
   categories: Object.fromEntries(CATEGORIES.map(c => [c, true])) as Record<Category, boolean>,
@@ -399,7 +415,31 @@ export class Registry {
         hits.push({ start: s, end: e, original, replacement: pattern.replace(original, this.settings), ref: `${pattern.category}:${original}`, category: pattern.category });
       }
     }
+    // Addresses that stay must stay whole: no name inside them is replaced either.
+    if (!on.emails) {
+      const kept = [...text.matchAll(EMAIL_RE)].map(em => [em.index!, em.index! + em[0].length]);
+      if (kept.length) return hits.filter(h => h.category === "emails" ? false : !kept.some(([s, e]) => h.start < e && h.end > s)).sort((a, b) => a.start - b.start);
+    }
     return hits.sort((a, b) => a.start - b.start);
+  }
+
+  /**
+   * Addresses that stay although names are replaced, and that give a name away
+   * ("anna.mueller@…"). Shown to the user, who decides whether that is acceptable.
+   */
+  revealingEmails(): string[] {
+    const on = this.settings.categories;
+    if (on.emails || !on.names) return [];
+    const out = new Set<string>();
+    for (const p of this.persons) {
+      if (p.keep) continue;
+      const parts = [...p.firsts, ...p.lasts].flatMap(spellings).map(n => fold(n).toLowerCase()).filter(n => n.length >= 3);
+      for (const email of p.emails) {
+        const local = fold(email.split("@")[0]).toLowerCase();
+        if (parts.some(n => local.split(/[._-]+/).includes(n) || (n.length >= 4 && local.includes(n)))) out.add(email);
+      }
+    }
+    return [...out].sort();
   }
 
   /** Replaces in one text and says what was replaced. */
