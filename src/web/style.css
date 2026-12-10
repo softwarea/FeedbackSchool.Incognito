@@ -74,7 +74,7 @@ button { font: inherit; }
 }
 .brand { display: flex; align-items: center; gap: 0.75rem; font-weight: 800; font-size: 1.1875rem; }
 .brand-sub { font-weight: 500; opacity: 0.9; }
-.logo { width: 2.25rem; height: 2rem; color: var(--white); display: flex; }
+.logo { width: 2.75rem; height: 2rem; color: var(--white); display: flex; }
 .logo svg { width: 100%; height: 100%; }
 .badge-net {
   display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8125rem; font-weight: 700;

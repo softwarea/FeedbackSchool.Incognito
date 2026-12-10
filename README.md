@@ -56,5 +56,6 @@ GNU Affero General Public License v3.0 or later, see [LICENSE](LICENSE). Incogni
 MuPDF (AGPL-3.0, Artifex Software), Tesseract and tesseract.js (Apache-2.0), fflate (MIT),
 Plus Jakarta Sans (SIL Open Font License 1.1) and Material Symbols (Apache-2.0).
 
-"FeedbackSchool" and the FeedbackSchool logo (also in its masked form, `src/web/logo.svg`) are trademarks of softwarea GmbH. The licence covers
-the code, not the use of the name or the logo for other products.
+"FeedbackSchool" and the FeedbackSchool logo are trademarks of softwarea GmbH. The licence covers
+the code, not the use of the name or the logo for other products. The mask in `src/web/logo.svg` is
+the Material Symbols glyph "domino_mask" (Apache-2.0).
